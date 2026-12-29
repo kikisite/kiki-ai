@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiki AI</title>
+<style>
+body{font-family:Arial;margin:0;background:#0f0f14;color:#fff}
+header{padding:14px;background:#17171f;text-align:center;font-weight:bold;font-size:24px}
+#key{width:92%;margin:10px;padding:12px;border-radius:12px;border:none;font-size:16px;box-sizing:border-box}
+#statusEl{text-align:center;color:#aaa;font-size:14px}
+#chat{height:65vh;overflow:auto;padding:12px}
+.msg{max-width:88%;padding:12px;border-radius:16px;margin:10px 0;line-height:1.6}
+.user{background:#7c3aed;margin-left:auto}.ai{background:#262633}
+#bar{display:flex;padding:10px;gap:8px;background:#17171f}
+#text{flex:1;padding:12px;border-radius:12px;border:none;font-size:16px}
+button{padding:12px 16px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-weight:bold}
+h3{color:#c4b5fd;margin:10px 0 5px}
+</style></head><body>
+<header>Kiki AI</header>
+<input id="key" type="password" placeholder="Paste your API key here">
+<div id="statusEl">Paste key above, it saves automatically</div>
+<div id="chat"><div class="msg ai">Hi! Ask me anything, or say: compose a professional song about success</div></div>
+<div id="bar"><input id="text" placeholder="Ask Kiki anything..."><button id="sendBtn">Send</button></div>
+<script>
+var msgs=[],chatBox=document.getElementById('chat'),keyInput=document.getElementById('key'),statusEl=document.getElementById('statusEl');
+try{
+ var saved=localStorage.getItem('kikiKey');
+ if(saved){keyInput.value=saved;statusEl.textContent='Key ready';statusEl.style.color='#4ade80';}
+}catch(e){}
+keyInput.oninput=function(){
+ var k=keyInput.value.trim();
+ if(k.length>10){
+  statusEl.textContent='Key ready';statusEl.style.color='#4ade80';
+  try{localStorage.setItem('kikiKey',k);}catch(e){}
+ }
+};
+function format(t){
+ t=t.split('<').join('&lt;');
+ var lines=t.split('\n');
+ for(var i=0;i<lines.length;i++){var l=lines[i].trim();if(l.indexOf('#')==0){lines[i]='<h3>'+l.split('#').join('')+'</h3>';}}
+ t=lines.join('<br>');
+ var p=t.split('**');
+ for(var j=1;j<p.length;j=j+2){p[j]='<b>'+p[j]+'</b>';}
+ return p.join('').split('*').join('');
+}
+function add(t,c){var d=document.createElement('div');d.className='msg '+c;d.innerHTML=format(t);chatBox.appendChild(d);chatBox.scrollTop=chatBox.scrollHeight;return d;}
+document.getElementById('sendBtn').onclick=async function(){
+ var key=keyInput.value.trim();
+ var text=document.getElementById('text').value.trim();
+ if(!key){alert('Paste your key in the top box first');return;}
+ if(!text){return;}
+ document.getElementById('text').value='';
+ add(text,'user');msgs.push({role:'user',parts:[{text:text}]});
+ var loading=add('Kiki is thinking...','ai');
+ var models=['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-3.8-flash'];
+ var prompt='You are Kiki AI. RULES: Never introduce yourself. Never say Hello Teslim, never say I am Kiki AI, never say your personal AI. Answer directly from the first word. Do not use the user name unless asked. You are perfect at professional songwriting, music production, coding, math, business, writing and teaching. Be clear and step by step. For songs always give title, genre, BPM, key, chords, full original lyrics intro verse pre-chorus chorus verse2 bridge outro, melody notes, production instructions, and how to record on phone. Lyrics must rhyme and be singable.';
+ for(var i=0;i<models.length;i++){
+  try{
+   var res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[i]+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({system_instruction:{parts:[{text:prompt}]},contents:msgs,generationConfig:{maxOutputTokens:2500}})});
+   var data=await res.json();
+   var reply=data.candidates&&data.candidates[0].content.parts[0].text;
+   if(reply){loading.innerHTML=format(reply);msgs.push({role:'model',parts:[{text:reply}]});chatBox.scrollTop=chatBox.scrollHeight;return;}
+   loading.textContent='Error: '+(data.error?data.error.message:'try again');
+  }catch(e){loading.textContent='Error: '+e.message;}
+ }
+};
+</script></body></html>
