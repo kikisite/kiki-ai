@@ -1,55 +1,49 @@
 <!DOCTYPE html>
-<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kiki AI</title>
 <style>
-body{font-family:Arial;margin:0;background:#0f0f14;color:#fff}
-header{padding:14px;background:#17171f;text-align:center;font-weight:bold;font-size:24px}
-#key{width:92%;margin:10px;padding:12px;border-radius:12px;border:none;font-size:16px;box-sizing:border-box}
-#statusEl{text-align:center;color:#aaa;font-size:14px}
-#chat{height:65vh;overflow:auto;padding:12px}
-.msg{max-width:88%;padding:12px;border-radius:16px;margin:10px 0;line-height:1.6;white-space:pre-wrap}
-.user{background:#7c3aed;margin-left:auto}.ai{background:#262633}
-#bar{display:flex;padding:10px;gap:8px;background:#17171f}
-#text{flex:1;padding:12px;border-radius:12px;border:none;font-size:16px}
-button{padding:12px 16px;border:none;border-radius:12px;background:#7c3aed;color:#fff;font-weight:bold}
-</style></head><body>
-<header>Kiki AI</header>
-<input id="key" type="password" placeholder="Paste your API key here">
-<div id="statusEl">Paste key above, it saves automatically</div>
-<div id="chat"><div class="msg ai">Hi! Tell me what you want to build or learn, I will guide you one step at a time.</div></div>
-<div id="bar"><input id="text" placeholder="Ask Kiki anything..."><button id="sendBtn">Send</button></div>
+body{font-family:Arial;background:#111;color:#fff;margin:0;padding:15px}
+h2{text-align:center}
+input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box}
+button{background:#7c3aed;color:#fff;font-weight:bold}
+#chat{white-space:pre-wrap;background:#222;padding:12px;border-radius:10px;min-height:300px;line-height:1.5}
+#status{color:#4ade80;text-align:center}
+</style>
+</head>
+<body>
+<h2>Kiki AI</h2>
+<input id="key" type="password" placeholder="Paste API key">
+<button onclick="saveKey()">Save Key</button>
+<p id="status"></p>
+<div id="chat">Hi, I am Kiki. What do you want to learn?</div>
+<input id="msg" placeholder="Ask Kiki...">
+<button onclick="send()">Send</button>
 <script>
-var msgs=[],chatBox=document.getElementById('chat'),keyInput=document.getElementById('key'),statusEl=document.getElementById('statusEl');
-try{var saved=localStorage.getItem('kikiKey');if(saved){keyInput.value=saved;statusEl.textContent='Key ready - Teacher Mode';statusEl.style.color='#4ade80';}}catch(e){}
-keyInput.oninput=function(){var k=keyInput.value.trim();if(k.length>10){statusEl.textContent='Key ready - Teacher Mode';statusEl.style.color='#4ade80';try{localStorage.setItem('kikiKey',k);}catch(e){}}};
-function clean(t){return t.split('**').join('').split('#').join('');}
-function add(t,c){var d=document.createElement('div');d.className='msg '+c;d.textContent=t;chatBox.appendChild(d);chatBox.scrollTop=chatBox.scrollHeight;return d;}
-function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
-document.getElementById('sendBtn').onclick=async function(){
-var key=keyInput.value.trim(),text=document.getElementById('text').value.trim();
-if(!key){alert('Paste your key first');return;}
-if(!text)return;
-document.getElementById('text').value='';
-add(text,'user');msgs.push({role:'user',parts:[{text:text}]});
-var box=add('...','ai');
-var prompt='You are Kiki AI, a patient teacher for a beginner who only has an Android phone, no computer, slow internet. Never introduce yourself. Never say Hello Teslim. Answer directly. IMPORTANT RULES: 1) Only compose a song if user says song, lyrics, or music. If they ask for a game, app, website, coding, business or anything else, do NOT give a song, chords, BPM or lyrics. 2) When user wants to build or do something, guide ONE small step at a time like a real teacher. Give maximum 4 short numbered taps for this one step, in simple words, say exactly what button to tap and what to type. Then STOP. End with: Screenshot it and I will check. Do not give step 2, 3, 4 in same message. Wait for user to reply done or describe screenshot. 3) Never suggest Unity, Visual Studio, or computer software. Use phone-friendly tools only: Chrome, GitHub website, free websites. For a game app, build it as a website game with one index.html file on GitHub Pages, like Kiki herself. 4) If user asks a simple question, answer short and clear, do not force steps. 5) If user asks for a song, then give title, genre, BPM, key, chords, full rhyming lyrics, melody, production and phone recording steps. 6) Be encouraging, check mistakes gently, never dump long lists.';
-var models=['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-3.5-flash-lite','gemini-3.8-flash'];
-for(var attempt=0;attempt<models.length;attempt++){
+let history=[];
+let saved=localStorage.getItem("kikiKey");
+if(saved){document.getElementById("key").value=saved;document.getElementById("status").innerText="Key ready - Fast Teacher";}
+function saveKey(){localStorage.setItem("kikiKey",document.getElementById("key").value.trim());document.getElementById("status").innerText="Key ready - Fast Teacher";}
+async function send(){
+let key=document.getElementById("key").value.trim();
+let text=document.getElementById("msg").value.trim();
+if(!key||!text)return;
+let chat=document.getElementById("chat");
+chat.innerText+="\n\nYou: "+text+"\n\nKiki is thinking...";
+document.getElementById("msg").value="";
+history.push({role:"user",parts:[{text:text}]});
+history=history.slice(-6);
+let prompt="You are Kiki AI, a patient teacher. Teach in very short replies, maximum 5 short lines. Teach one small step, give one simple example, then ask one practice question. Do not give long lessons. Never use LaTeX or symbols like $ or \\frac. Write fractions like 1/4. If the student is wrong, praise the effort, correct gently, and let them try again.";
 try{
-var res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+models[attempt]+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({system_instruction:{parts:[{text:prompt}]},contents:msgs,generationConfig:{maxOutputTokens:1200}})});
-if(!res.ok||!res.body){await sleep(800);continue;}
-var reader=res.body.getReader(),decoder=new TextDecoder(),buffer='',full='';
-while(true){
-var part=await reader.read();if(part.done)break;
-buffer+=decoder.decode(part.value,{stream:true});
-var lines=buffer.split('\n');buffer=lines.pop();
-for(var i=0;i<lines.length;i++){
-if(lines[i].indexOf('data:')==0){
-try{var data=JSON.parse(lines[i].substring(5));var t=data.candidates[0].content.parts[0].text;if(t){full+=t;box.textContent=clean(full);chatBox.scrollTop=chatBox.scrollHeight;}}catch(e){}
-}}}
-if(full){msgs.push({role:'model',parts:[{text:full}]});return;}
-}catch(e){await sleep(800);}
+let r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="+key,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:history,generationConfig:{maxOutputTokens:180,temperature:0.7}})});
+let d=await r.json();
+let reply=d.candidates[0].content.parts[0].text;
+history.push({role:"model",parts:[{text:reply}]});
+chat.innerText=chat.innerText.replace("Kiki is thinking...","Kiki: "+reply);
+}catch(e){chat.innerText=chat.innerText.replace("Kiki is thinking...","Kiki: Error. Check key or network, then try again.");}
+window.scrollTo(0,document.body.scrollHeight);
 }
-box.textContent='Google is very busy, tap Send again in 10 seconds.';
-};
-</script></body></html>
+</script>
+</body>
+</html>
