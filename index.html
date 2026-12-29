@@ -56,13 +56,13 @@ document.getElementById('bar').addEventListener('submit', async function(e){
   history.push({role:'user', parts:[{text:text}]});
   const wait = addMsg('Kiki is thinking...', 'kiki');
   try{
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
       method:'POST',
       headers:{'Content-Type':'application/json', 'x-goog-api-key': API_KEY},
       body: JSON.stringify({
         systemInstruction:{parts:[{text:SYSTEM}]},
         contents: history,
-        generationConfig:{maxOutputTokens:800, temperature:0.8, thinkingConfig:{thinkingBudget:0}}
+        generationConfig:{maxOutputTokens:800, temperature:0.8}
       })
     });
     const data = await res.json();
