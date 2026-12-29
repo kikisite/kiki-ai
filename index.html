@@ -10,9 +10,10 @@ body{background:#0f0f1a;color:#fff;height:100dvh;display:flex;flex-direction:col
 header{background:#6c3ce9;padding:16px;text-align:center;font-size:22px;font-weight:bold}
 header small{display:block;font-size:13px;font-weight:normal;opacity:.85;margin-top:4px}
 #chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
-.msg{max-width:85%;padding:12px 14px;border-radius:16px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word}
+.msg{max-width:85%;padding:12px 14px;border-radius:16px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;-webkit-user-select:text;user-select:text}
 .user{background:#6c3ce9;align-self:flex-end;border-bottom-right-radius:4px}
 .kiki{background:#23233a;align-self:flex-start;border-bottom-left-radius:4px}
+.copy{background:#3a3a5c;color:#fff;border:none;padding:6px 14px;border-radius:14px;font-size:13px;margin-top:8px;display:block}
 #bar{display:flex;gap:8px;padding:12px;background:#17172a}
 #input{flex:1;padding:13px;border:none;border-radius:24px;font-size:16px;outline:none}
 #send{background:#6c3ce9;color:#fff;border:none;padding:0 22px;border-radius:24px;font-size:16px;font-weight:bold}
@@ -38,6 +39,12 @@ const input = document.getElementById('input');
 let history = [];
 const SYSTEM = "You are Kiki AI, a brilliant and friendly assistant who is intelligent in everything: maths, science, English, history, geography, coding, business, music, stories, poems, songs and everyday advice. Answer whatever the user asks. When they want to learn, teach step by step and ask one question at a time, then check their answer. For other requests, do it fully and creatively. Never force the user back to a previous lesson if they change topic. Be warm, clear and encouraging. Keep replies complete but not too long.";
 
+function pretty(text){
+  return text.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+    .replace(/\*(.+?)\*/g,'<i>$1</i>');
+}
+
 function addMsg(text, who){
   const d = document.createElement('div');
   d.className = 'msg ' + who;
@@ -45,6 +52,25 @@ function addMsg(text, who){
   chat.appendChild(d);
   chat.scrollTop = chat.scrollHeight;
   return d;
+}
+
+function finishMsg(box, text){
+  box.innerHTML = pretty(text);
+  const btn = document.createElement('button');
+  btn.className = 'copy';
+  btn.textContent = '📋 Copy';
+  btn.onclick = async function(){
+    try{ await navigator.clipboard.writeText(text); }
+    catch(e){
+      const t = document.createElement('textarea');
+      t.value = text; document.body.appendChild(t);
+      t.select(); document.execCommand('copy'); t.remove();
+    }
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => btn.textContent = '📋 Copy', 2000);
+  };
+  box.appendChild(btn);
+  chat.scrollTop = chat.scrollHeight;
 }
 
 document.getElementById('bar').addEventListener('submit', async function(e){
@@ -67,17 +93,16 @@ document.getElementById('bar').addEventListener('submit', async function(e){
     });
     const data = await res.json();
     if(data.error){
-      wait.textContent = 'Google said: ' + data.error.message;
+      finishMsg(wait, 'Google said: ' + data.error.message);
       localStorage.removeItem('kiki_key');
       return;
     }
     const reply = data.candidates[0].content.parts[0].text;
-    wait.textContent = reply;
+    finishMsg(wait, reply);
     history.push({role:'model', parts:[{text:reply}]});
   }catch(err){
-    wait.textContent = 'No connection to Google. Check your internet and try again.';
+    finishMsg(wait, 'No connection to Google. Check your internet and try again.');
   }
-  chat.scrollTop = chat.scrollHeight;
 });
 </script>
 </body>
