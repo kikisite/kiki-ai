@@ -23,16 +23,19 @@ header small{display:block;font-size:13px;font-weight:normal;opacity:.85;margin-
 <div id="chat">
 <div class="msg kiki">Hello! I'm Kiki AI ✨ I can teach you maths, science, English, history, coding, write songs and stories, and help with anything. What shall we do today?</div>
 </div>
-<div id="bar">
+<form id="bar">
 <input id="input" placeholder="Ask Kiki anything..." autocomplete="off">
-<button id="send">Send</button>
-</div>
+<button id="send" type="submit">Send</button>
+</form>
 <script>
-const API_KEY = "YOUR_API_KEY";AQ.Ab8RN6IH_r3FfmwYojCCD-gZPjKj0miFI_oMPZ_3Za4jiC1fog
+let API_KEY = localStorage.getItem('kiki_key');
+if(!API_KEY){
+  API_KEY = prompt('Paste your Google AI API key here (only once):');
+  if(API_KEY) localStorage.setItem('kiki_key', API_KEY.trim());
+}
 const chat = document.getElementById('chat');
 const input = document.getElementById('input');
 let history = [];
-
 const SYSTEM = "You are Kiki AI, a brilliant and friendly assistant who is intelligent in everything: maths, science, English, history, geography, coding, business, music, stories, poems, songs and everyday advice. Answer whatever the user asks. When they want to learn, teach step by step and ask one question at a time, then check their answer. For other requests, do it fully and creatively. Never force the user back to a previous lesson if they change topic. Be warm, clear and encouraging. Keep replies complete but not too long.";
 
 function addMsg(text, who){
@@ -44,7 +47,8 @@ function addMsg(text, who){
   return d;
 }
 
-async function send(){
+document.getElementById('bar').addEventListener('submit', async function(e){
+  e.preventDefault();
   const text = input.value.trim();
   if(!text) return;
   input.value = '';
@@ -62,17 +66,16 @@ async function send(){
       })
     });
     const data = await res.json();
+    if(!data.candidates) throw new Error('bad key');
     const reply = data.candidates[0].content.parts[0].text;
     wait.textContent = reply;
     history.push({role:'model', parts:[{text:reply}]});
-  }catch(e){
-    wait.textContent = 'Sorry, something went wrong. Check your internet and try again.';
+  }catch(err){
+    wait.textContent = 'Sorry, something went wrong. Your key may be wrong. Refresh the page and check it.';
+    localStorage.removeItem('kiki_key');
   }
   chat.scrollTop = chat.scrollHeight;
-}
-
-document.getElementById('send').onclick = send;
-input.addEventListener('keydown', e => { if(e.key === 'Enter') send(); });
+});
 </script>
 </body>
 </html>
