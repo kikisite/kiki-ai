@@ -8,8 +8,7 @@ header{padding:22px;text-align:center}h1{margin:0;font-size:42px;background:line
 header p{color:#aaa}#chat{flex:1;overflow-y:auto;padding:16px;max-width:800px;width:100%;margin:auto}
 .msg{padding:14px 16px;border-radius:18px;margin:10px 0;white-space:pre-wrap;line-height:1.6;user-select:text}
 .user{background:#7c3aed;margin-left:15%}.kiki{background:#1c1c2b;margin-right:5%}
-.copybar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
-.copybar button{padding:10px 14px;font-size:14px}
+.copybar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.copybar button{padding:10px 14px;font-size:14px}
 #bar{display:flex;gap:10px;padding:14px;max-width:800px;width:100%;margin:auto}
 input{flex:1;padding:16px;border-radius:30px;border:1px solid #333;background:#171724;color:#fff;font-size:16px}
 button{padding:0 24px;border:0;border-radius:30px;background:linear-gradient(90deg,#8b5cf6,#ec4899);color:#fff;font-weight:bold}
@@ -19,9 +18,10 @@ button{padding:0 24px;border:0;border-radius:30px;background:linear-gradient(90d
 <div id="chat"></div>
 <div id="bar"><input id="input" placeholder="Ask Kiki anything..."><button onclick="send()">Send</button></div>
 <script>
-const MODELS=["gemini-3.8-flash","gemini-3.5-flash-lite","gemini-2.5-flash"];
-const SYSTEM=`You are KIKI, the best AI song composer in the world. Your job is ONLY to compose global hit songs. The user will copy your song to Flow Music AI for beat and singing.
-RULES: 1. Always 4 minutes: Intro, Verse 1, Pre-Chorus, Chorus, Verse 2, Pre-Chorus, Chorus, Bridge, Final Chorus, Outro. 2. One song, one strong emotion. 3. Chorus hook very simple, 3-6 words, repeated, with oh-oh-oh, so the whole world can sing it. 4. Short lines, strong rhymes, easy words. English plus small Pidgin. 5. Afro-Pop + Pop + R&B unless user asks another genre. 6. Never copy famous songs. Always original. 7. If user asks normal question, answer friendly. If user gives a title, compose immediately.
+const MODELS=["gemini-3.5-flash-lite","gemini-3.8-flash","gemini-2.5-flash"];
+const SYSTEM=`You are KIKI, the best AI song composer in the world. Compose global hit songs for Flow Music AI.
+Always 4 minutes: Intro, Verse 1, Pre-Chorus, Chorus, Verse 2, Pre-Chorus, Chorus, Bridge, Final Chorus, Outro.
+One song, one strong emotion. Chorus hook 3-6 words, repeated, with oh-oh-oh. Short lines, strong rhymes, easy English plus small Pidgin. Afro-Pop + Pop + R&B unless user asks another genre. Never copy famous songs. If user gives a title, compose immediately. If user says hi, greet short and ask for song title.
 FORMAT SONGS EXACTLY:
 TITLE:
 GENRE:
@@ -33,17 +33,15 @@ EMOTION:
 One paragraph: genre, BPM, key, instruments, female voice KIKI warm and powerful, mood, 4 minutes.
 
 --- COPY THIS TO FLOW LYRICS ---
-Only clean lyrics with [Intro] [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Pre-Chorus] [Chorus] [Bridge] [Final Chorus] [Outro]. No explanation inside lyrics.`;
+Only clean lyrics with [Intro] [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Pre-Chorus] [Chorus] [Bridge] [Final Chorus] [Outro].`;
 let history=[];
 function add(text,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;document.getElementById('chat').appendChild(d);document.getElementById('chat').scrollTop=999999;return d;}
 function part(text,start,end){const a=text.indexOf(start);if(a<0)return text;let s=text.slice(a+start.length);if(end){const b=s.indexOf(end);if(b>=0)s=s.slice(0,b);}return s.trim();}
 function copyButtons(text){
   const bar=document.createElement('div');bar.className='copybar';
-  [['Copy Style',part(text,'--- COPY THIS TO FLOW STYLE ---','--- COPY THIS TO FLOW LYRICS ---')],
-   ['Copy Lyrics',part(text,'--- COPY THIS TO FLOW LYRICS ---',null)],
-   ['Copy All',text]].forEach(function(item){
+  [['Copy Style',part(text,'--- COPY THIS TO FLOW STYLE ---','--- COPY THIS TO FLOW LYRICS ---')],['Copy Lyrics',part(text,'--- COPY THIS TO FLOW LYRICS ---',null)],['Copy All',text]].forEach(function(item){
     const b=document.createElement('button');b.textContent=item[0];
-    b.onclick=async function(){try{await navigator.clipboard.writeText(item[1]);b.textContent='Copied!';}catch(e){const t=document.createElement('textarea');t.value=item[1];document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();b.textContent='Copied!';}setTimeout(()=>b.textContent=item[0],2000);};
+    b.onclick=async function(){try{await navigator.clipboard.writeText(item[1]);}catch(e){const t=document.createElement('textarea');t.value=item[1];document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();}b.textContent='Copied!';setTimeout(()=>b.textContent=item[0],2000);};
     bar.appendChild(b);
   });
   document.getElementById('chat').appendChild(bar);document.getElementById('chat').scrollTop=999999;
@@ -58,15 +56,18 @@ async function send(){
   history.push({role:'user',parts:[{text:text}]});
   let lastError='';
   for(const model of MODELS){
+    loading.textContent='KIKI is composing with '+model+'... wait small';
     try{
-      const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key.trim()},body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM}]},contents:history,generationConfig:{temperature:0.9,maxOutputTokens:3000}})});
+      const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),25000);
+      const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key.trim()},body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM}]},contents:history,generationConfig:{temperature:0.9,maxOutputTokens:3000}})});
+      clearTimeout(timer);
       const data=await res.json();
       const reply=data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts.map(p=>p.text||'').join('');
       if(reply){loading.textContent=reply;history.push({role:'model',parts:[{text:reply}]});copyButtons(reply);return;}
       lastError=model+': '+((data.error&&data.error.message)||JSON.stringify(data));
-    }catch(e){lastError=model+': '+e.message;}
+    }catch(e){lastError=model+': '+(e.name==='AbortError'?'too slow, timeout':e.message);}
   }
-  loading.textContent='Error: '+lastError+'\n\nType: change key, then paste key fresh from AI Studio copy button.';
+  loading.textContent='Error: '+lastError+'\n\nCheck your data, then try again. Or type: change key';
 }
 document.getElementById('input').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
 </script></body></html>
