@@ -14,10 +14,9 @@ button{padding:0 24px;border:0;border-radius:30px;background:linear-gradient(90d
 </style></head>
 <body>
 <header><h1>Kiki AI</h1><p>Intelligent in everything. Ask me anything!</p></header>
-<div id="chat"><div class="msg kiki">Hi, I am KIKI, the best AI song composer in the world. Give me a title and I will compose a full 4-minute global song for Flow Music.</div></div>
-<div id="bar"><input id="input" placeholder="Ask Kiki anything..."><button id="btn" onclick="send()">Send</button></div>
+<div id="chat"></div>
+<div id="bar"><input id="input" placeholder="Ask Kiki anything..."><button onclick="send()">Send</button></div>
 <script>
-const API_KEY="PASTE_YOUR_API_KEY_HERE";AQ.Ab8RN6J_i7CjZOtBobqTwAbX1hl8Oira49GIAlZ81r78MrT1Zw
 const MODELS=["gemini-2.5-flash","gemini-2.0-flash","gemini-1.5-flash"];
 const SYSTEM=`You are KIKI, the best AI song composer in the world. Your job is ONLY to compose global hit songs. The user will copy your song to Flow Music AI for beat and singing.
 RULES: 1. Always 4 minutes: Intro, Verse 1, Pre-Chorus, Chorus, Verse 2, Pre-Chorus, Chorus, Bridge, Final Chorus, Outro. 2. One song, one strong emotion. 3. Chorus hook very simple, 3-6 words, repeated, with oh-oh-oh, so the whole world can sing it. 4. Short lines, strong rhymes, easy words. English plus small Pidgin. 5. Afro-Pop + Pop + R&B unless user asks another genre. 6. Never copy famous songs. Always original. 7. If user asks normal question, answer friendly. If user gives a title, compose immediately.
@@ -35,18 +34,27 @@ One paragraph: genre, BPM, key, instruments, female voice KIKI warm and powerful
 Only clean lyrics with [Intro] [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Pre-Chorus] [Chorus] [Bridge] [Final Chorus] [Outro]. No explanation inside lyrics.`;
 let history=[];
 function add(text,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;document.getElementById('chat').appendChild(d);document.getElementById('chat').scrollTop=999999;return d;}
+if(localStorage.getItem('kiki_key')){
+  add('Hi, I am KIKI, the best AI song composer in the world. Give me a title and I will compose a full 4-minute global song for Flow Music.','kiki');
+}else{
+  add('Hi, I am KIKI. First paste your API key here and press Send. I will save it on this phone only, then I will start composing for you.','kiki');
+}
 async function send(){
-  const input=document.getElementById('input');const text=input.value.trim();if(!text)return;
-  if(API_KEY.includes('PASTE_YOUR')){add('You forget to put your API key for the code. Edit index.html replace PASTE_YOUR_API_KEY_HERE with your key.','kiki');return;}
-  input.value='';add(text,'user');const loading=add('KIKI is composing...','kiki');
+  const input=document.getElementById('input');const text=input.value.trim();if(!text)return;input.value='';
+  let key=localStorage.getItem('kiki_key');
+  if(!key){
+    if(text.length<20){add('That key too short. Paste your full API key.','kiki');return;}
+    localStorage.setItem('kiki_key',text);
+    add('Key saved. Now send: Compose Best In Everything','kiki');return;
+  }
+  if(text==='change key'){localStorage.removeItem('kiki_key');add('Old key removed. Paste your new API key now.','kiki');return;}
+  add(text,'user');const loading=add('KIKI is composing...','kiki');
   history.push({role:'user',parts:[{text:text}]});
   let lastError='';
   for(const model of MODELS){
     try{
-      const controller=new AbortController();setTimeout(()=>controller.abort(),60000);
       const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
-        method:'POST',signal:controller.signal,
-        headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
         body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM}]},contents:history,generationConfig:{temperature:0.9,maxOutputTokens:3000}})
       });
       const data=await res.json();
@@ -55,7 +63,7 @@ async function send(){
       lastError=(data.error&&data.error.message)||JSON.stringify(data);
     }catch(e){lastError=e.message;}
   }
-  loading.textContent='Error: '+lastError;
+  loading.textContent='Error: '+lastError+'\n\nIf na key problem, type: change key';
 }
 document.getElementById('input').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
 </script></body></html>
